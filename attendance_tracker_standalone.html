@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام الحضور والانصراف - MCE Gulf</title>
+<style>
+  :root {
+    --green-dark: #1F3D2B;
+    --green-mid: #2E5C3E;
+    --green-light: #E8F2EC;
+    --green-border: #9DBFA9;
+    --red: #C0392B;
+    --red-light: #FBEAE8;
+    --amber: #B7791F;
+    --amber-light: #FBF3E0;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --gray-text: #555555;
+    --gray-border: #E2E2E2;
+    --bg: #F4F6F5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    background: var(--bg);
+    margin: 0;
+    padding: 16px;
+    direction: rtl;
+    color: #222;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 {
+    color: var(--green-dark);
+    font-size: 22px;
+    margin: 0 0 6px;
+    border-bottom: 3px solid var(--green-mid);
+    display: inline-block;
+    padding-bottom: 8px;
+  }
+  header p { color: var(--gray-text); font-size: 13px; margin: 6px 0 0; }
+
+  .sync-banner {
+    background: var(--blue-light);
+    color: var(--blue);
+    text-align: center;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .sync-banner.error { background: var(--red-light); color: var(--red); }
+  .sync-banner.ok { background: var(--green-light); color: var(--green-dark); }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; justify-content: center; flex-wrap: wrap; }
+  .tab-btn {
+    background: #fff; border: 1px solid var(--gray-border); border-radius: 8px;
+    padding: 9px 18px; cursor: pointer; font-size: 13px; color: #333;
+  }
+  .tab-btn.active { background: var(--green-mid); color: #fff; border-color: var(--green-mid); }
+  .tab-btn:hover:not(.active) { background: var(--green-light); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: #fff; border: 1px solid var(--gray-border); border-radius: 12px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .card h2 { color: var(--green-mid); font-size: 16px; margin: 0 0 14px; }
+
+  select, input[type=text], input[type=password], input[type=date] {
+    width: 100%; padding: 12px; border: 1px solid var(--gray-border); border-radius: 8px;
+    font-size: 14px; font-family: inherit; background: #fff;
+  }
+
+  .status-box {
+    background: var(--green-light); border: 1px solid var(--green-border); border-radius: 10px;
+    padding: 16px; text-align: center; margin: 14px 0;
+  }
+  .status-box .clock { font-size: 28px; font-weight: bold; color: var(--green-dark); direction: ltr; }
+  .status-box .date { color: var(--gray-text); font-size: 13px; margin-top: 4px; }
+  .status-box .state { margin-top: 8px; font-size: 14px; font-weight: bold; }
+  .state.checked-in { color: #1d7a4c; }
+  .state.checked-out { color: var(--gray-text); }
+  .state.not-started { color: var(--amber); }
+
+  .btn-row { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 14px; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: bold; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-in { background: #2E5C3E; color: #fff; }
+  .btn-out { background: var(--red); color: #fff; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .stat { background: var(--green-light); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat .num { font-size: 20px; font-weight: bold; color: var(--green-dark); }
+  .stat .label { font-size: 11px; color: var(--gray-text); margin-top: 4px; }
+
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .filter-row > * { flex: 1; min-width: 130px; }
+  .filter-row select, .filter-row input { padding: 8px; font-size: 12px; }
+
+  table.records { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.records th {
+    background: var(--green-light); color: var(--green-dark); padding: 8px 6px;
+    text-align: right; border-bottom: 2px solid var(--green-border);
+  }
+  table.records td { padding: 8px 6px; border-bottom: 1px solid #eee; }
+
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 10px; font-weight: bold; }
+  .badge.ontime { background: var(--green-light); color: #1d7a4c; }
+  .badge.late { background: var(--amber-light); color: var(--amber); }
+  .badge.absent { background: var(--red-light); color: var(--red); }
+  .badge.active { background: #FFF3CD; color: #856404; }
+
+  .export-btn {
+    background: #fff; border: 1px solid var(--green-border); color: var(--green-mid);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 12px;
+    font-weight: bold; flex: none !important; width: auto;
+  }
+
+  .empty-msg { text-align: center; color: var(--gray-text); padding: 24px; font-size: 13px; }
+
+  .emp-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    border: 1px solid var(--gray-border); border-radius: 8px; margin-bottom: 8px;
+  }
+  .emp-row span { flex: 1; font-size: 14px; }
+  .emp-row .del-btn {
+    background: var(--red-light); color: var(--red); border: none; border-radius: 6px;
+    padding: 7px 12px; cursor: pointer; font-size: 12px; flex: none; width: auto;
+  }
+  .add-emp-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .add-emp-row input { flex: 1; min-width: 160px; }
+  .add-emp-row button {
+    background: var(--green-mid); color: #fff; border: none; border-radius: 8px;
+    padding: 12px 18px; cursor: pointer; font-size: 14px; flex: none; width: auto;
+  }
+
+  .lock-box { text-align: center; padding: 30px 16px; }
+  .lock-box .icon { font-size: 32px; margin-bottom: 10px; }
+  .lock-box p { color: var(--gray-text); font-size: 13px; margin: 0 0 16px; }
+  .lock-row { display: flex; gap: 8px; max-width: 280px; margin: 0 auto; }
+  .lock-row button {
+    flex: none; width: auto; background: var(--green-mid); color: #fff; border: none;
+    border-radius: 8px; padding: 0 18px; font-size: 14px; cursor: pointer;
+  }
+  .lock-err { color: var(--red); font-size: 12px; margin-top: 10px; min-height: 16px; }
+
+  .emp-count { font-size: 12px; color: var(--gray-text); margin-bottom: 10px; }
+  footer { text-align: center; color: #999; font-size: 11px; margin-top: 24px; }
+
+  @media (max-width: 480px) {
+    .tabs { gap: 6px; }
+    .tab-btn { padding: 8px 12px; font-size: 12px; }
+    .filter-row { flex-direction: column; }
+    .filter-row > * { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>نظام الحضور والانصراف</h1>
+    <p>للموظفين العاملين عن بُعد — MCE Gulf</p>
+  </header>
+
+  <div class="sync-banner" id="syncBanner">جاري الاتصال بقاعدة البيانات...</div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="checkin">تسجيل الحضور</button>
+    <button class="tab-btn" data-tab="dashboard">لوحة المتابعة</button>
+    <button class="tab-btn" data-tab="settings">إدارة الموظفين</button>
+  </div>
+
+  <div class="panel active" id="panel-checkin">
+    <div class="card">
+      <h2>من أنت؟</h2>
+      <select id="empSelect"></select>
+      <div class="status-box">
+        <div class="clock" id="liveClock">--:--:--</div>
+        <div class="date" id="liveDate">--</div>
+        <div class="state not-started" id="empState">اختر اسمك أولاً</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-in" id="checkInBtn" disabled>تسجيل حضور</button>
+        <button class="btn btn-out" id="checkOutBtn" disabled>تسجيل انصراف</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-dashboard">
+    <div class="lock-box" id="lock-dashboard">
+      <div class="icon">🔒</div>
+      <p>هذا القسم مخصص للمدير فقط</p>
+      <div class="lock-row">
+        <input type="password" id="pass-dashboard" placeholder="كلمة السر">
+        <button data-target="dashboard">دخول</button>
+      </div>
+      <div class="lock-err" id="err-dashboard"></div>
+    </div>
+    <div id="content-dashboard" style="display:none;">
+      <div class="card">
+        <h2>ملخص اليوم</h2>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+      <div class="card">
+        <h2>سجل الحضور</h2>
+        <div class="filter-row">
+          <input type="date" id="filterDate">
+          <select id="filterEmp"><option value="">كل الموظفين</option></select>
+          <button class="export-btn" id="exportBtn">تصدير CSV</button>
+          <button class="export-btn" id="refreshBtn">تحديث</button>
+        </div>
+        <div id="recordsWrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-settings">
+    <div class="lock-box" id="lock-settings">
+      <div class="icon">🔒</div>
+      <p>هذا القسم مخصص للمدير فقط</p>
+      <div class="lock-row">
+        <input type="password" id="pass-settings" placeholder="كلمة السر">
+        <button data-target="settings">دخول</button>
+      </div>
+      <div class="lock-err" id="err-settings"></div>
+    </div>
+    <div id="content-settings" style="display:none;">
+      <div class="card">
+        <h2>قائمة الموظفين</h2>
+        <div class="emp-count" id="empCount"></div>
+        <div id="empList"></div>
+        <div class="add-emp-row">
+          <input type="text" id="newEmpName" placeholder="اسم الموظف الجديد">
+          <button id="addEmpBtn">إضافة موظف</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>إعدادات وقت الدوام</h2>
+        <div class="add-emp-row">
+          <input type="text" id="workStartTime" value="08:00" style="max-width:120px;">
+          <button id="saveSettingsBtn">حفظ</button>
+        </div>
+        <p style="font-size:12px; color:var(--gray-text); margin-top:8px;">تنسيق 24 ساعة، مثال 08:00. يُستخدم لتحديد "متأخر".</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>البيانات محفوظة بشكل دائم على قاعدة بيانات سحابية مشتركة بين كل من يفتح هذا الملف</footer>
+</div>
+
+<script>
+const BIN_ID = "6a43aaccf5f4af5e29470e96";
+const API_KEY = "$2a$10$MiuDLc3IIzdnEHcjdknm..bJHtqnP5kSa6aRyCsoeHCLi9IJ9HifW";
+const ADMIN_PASSWORD = "MCE2026";
+const API_BASE = "https://api.jsonbin.io/v3/b/" + BIN_ID;
+
+let db = { employees: [], records: [], workStart: "08:00" };
+let unlocked = { dashboard: false, settings: false };
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function nowTimeStr(){ const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+function arDate(dateStr){
+  const months = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  const [y,m,d] = dateStr.split('-').map(Number);
+  return `${d} ${months[m-1]} ${y}`;
+}
+
+function setSyncBanner(text, type){
+  const el = document.getElementById('syncBanner');
+  el.textContent = text;
+  el.className = 'sync-banner' + (type ? ' ' + type : '');
+}
+
+async function fetchDB(){
+  const res = await fetch(API_BASE + "/latest", {
+    headers: { "X-Master-Key": API_KEY }
+  });
+  if(!res.ok) throw new Error("fetch failed: " + res.status);
+  const json = await res.json();
+  return json.record;
+}
+
+async function saveDB(data){
+  const res = await fetch(API_BASE, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "X-Master-Key": API_KEY },
+    body: JSON.stringify(data)
+  });
+  if(!res.ok) throw new Error("save failed: " + res.status);
+  return await res.json();
+}
+
+async function loadAndRender(){
+  setSyncBanner("جاري تحميل البيانات...");
+  try {
+    db = await fetchDB();
+    if(!db.employees) db.employees = [];
+    if(!db.records) db.records = [];
+    if(!db.workStart) db.workStart = "08:00";
+    setSyncBanner("متصل — البيانات محدثة", "ok");
+    setTimeout(() => { document.getElementById('syncBanner').style.display = 'none'; }, 2000);
+    populateEmpSelect();
+    await refreshCheckinState();
+  } catch(e) {
+    setSyncBanner("تعذر الاتصال بقاعدة البيانات. تحقق من الإنترنت وأعد المحاولة.", "error");
+  }
+}
+
+// ---------- Tabs ----------
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab === 'dashboard' && unlocked.dashboard) renderDashboard();
+    if(btn.dataset.tab === 'settings' && unlocked.settings) renderSettings();
+  });
+});
+
+document.querySelectorAll('.lock-row button').forEach(btn => {
+  btn.addEventListener('click', () => tryUnlock(btn.dataset.target));
+});
+document.getElementById('pass-dashboard').addEventListener('keypress', e => { if(e.key==='Enter') tryUnlock('dashboard'); });
+document.getElementById('pass-settings').addEventListener('keypress', e => { if(e.key==='Enter') tryUnlock('settings'); });
+
+function tryUnlock(target){
+  const pass = document.getElementById('pass-' + target).value;
+  const errEl = document.getElementById('err-' + target);
+  if(pass === ADMIN_PASSWORD){
+    unlocked[target] = true;
+    document.getElementById('lock-' + target).style.display = 'none';
+    document.getElementById('content-' + target).style.display = 'block';
+    errEl.textContent = '';
+    if(target === 'dashboard') renderDashboard();
+    if(target === 'settings') renderSettings();
+  } else {
+    errEl.textContent = 'كلمة السر غير صحيحة';
+  }
+}
+
+// ---------- Check-in ----------
+function populateEmpSelect(){
+  const sel = document.getElementById('empSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- اختر اسمك --</option>' +
+    db.employees.map(e => `<option value="${e}">${e}</option>`).join('');
+  if(db.employees.includes(current)) sel.value = current;
+}
+
+async function refreshCheckinState(){
+  const name = document.getElementById('empSelect').value;
+  const stateEl = document.getElementById('empState');
+  const inBtn = document.getElementById('checkInBtn');
+  const outBtn = document.getElementById('checkOutBtn');
+
+  if(!name){
+    stateEl.textContent = 'اختر اسمك أولاً';
+    stateEl.className = 'state not-started';
+    inBtn.disabled = true; outBtn.disabled = true;
+    return;
+  }
+
+  const date = todayStr();
+  const myRec = db.records.find(r => r.name === name && r.date === date);
+
+  if(!myRec){
+    stateEl.textContent = 'لم تسجل حضورك بعد اليوم';
+    stateEl.className = 'state not-started';
+    inBtn.disabled = false; outBtn.disabled = true;
+  } else if(myRec.checkIn && !myRec.checkOut){
+    stateEl.textContent = `تم تسجيل الحضور الساعة ${myRec.checkIn}`;
+    stateEl.className = 'state checked-in';
+    inBtn.disabled = true; outBtn.disabled = false;
+  } else {
+    stateEl.textContent = `تم الانصراف الساعة ${myRec.checkOut} (دوام مكتمل)`;
+    stateEl.className = 'state checked-out';
+    inBtn.disabled = true; outBtn.disabled = true;
+  }
+}
+
+document.getElementById('empSelect').addEventListener('change', refreshCheckinState);
+
+document.getElementById('checkInBtn').addEventListener('click', async () => {
+  const name = document.getElementById('empSelect').value;
+  if(!name) return;
+  const btn = document.getElementById('checkInBtn');
+  btn.disabled = true; btn.textContent = 'جاري التسجيل...';
+  try {
+    db = await fetchDB();
+    const date = todayStr();
+    const time = nowTimeStr();
+    let myRec = db.records.find(r => r.name === name && r.date === date);
+    if(!myRec){
+      myRec = { id: Date.now() + '_' + Math.random().toString(36).slice(2), name, date, checkIn: time, checkOut: null };
+      db.records.push(myRec);
+    } else {
+      myRec.checkIn = time;
+    }
+    await saveDB(db);
+    await refreshCheckinState();
+  } catch(e) {
+    alert('تعذر تسجيل الحضور. تحقق من اتصال الإنترنت وحاول مرة أخرى.');
+    btn.textContent = 'تسجيل حضور';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('checkOutBtn').addEventListener('click', async () => {
+  const name = document.getElementById('empSelect').value;
+  if(!name) return;
+  const btn = document.getElementById('checkOutBtn');
+  btn.disabled = true; btn.textContent = 'جاري التسجيل...';
+  try {
+    db = await fetchDB();
+    const date = todayStr();
+    const time = nowTimeStr();
+    let myRec = db.records.find(r => r.name === name && r.date === date);
+    if(myRec){
+      myRec.checkOut = time;
+      await saveDB(db);
+    }
+    await refreshCheckinState();
+  } catch(e) {
+    alert('تعذر تسجيل الانصراف. تحقق من اتصال الإنترنت وحاول مرة أخرى.');
+    btn.textContent = 'تسجيل انصراف';
+    btn.disabled = false;
+  }
+});
+
+function tickClock(){
+  const now = new Date();
+  document.getElementById('liveClock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.getElementById('liveDate').textContent = arDate(todayStr());
+}
+setInterval(tickClock, 1000);
+
+// ---------- Dashboard ----------
+function isLate(checkIn){
+  if(!checkIn) return false;
+  const [h,m] = checkIn.split(':').map(Number);
+  const [wh,wm] = db.workStart.split(':').map(Number);
+  return (h*60+m) > (wh*60+wm);
+}
+
+function populateFilterEmp(){
+  const sel = document.getElementById('filterEmp');
+  sel.innerHTML = '<option value="">كل الموظفين</option>' +
+    db.employees.map(e => `<option value="${e}">${e}</option>`).join('');
+}
+
+async function renderDashboard(){
+  try {
+    db = await fetchDB();
+  } catch(e) {
+    document.getElementById('recordsWrap').innerHTML = '<div class="empty-msg">تعذر تحميل البيانات، تحقق من الإنترنت</div>';
+    return;
+  }
+  populateFilterEmp();
+  const filterDate = document.getElementById('filterDate');
+  if(!filterDate.value) filterDate.value = todayStr();
+  renderStats();
+  renderRecordsTable();
+}
+
+function renderStats(){
+  const date = document.getElementById('filterDate').value || todayStr();
+  const todayRecs = db.records.filter(r => r.date === date);
+  const total = db.employees.length;
+  const present = todayRecs.filter(r => r.checkIn).length;
+  const late = todayRecs.filter(r => r.checkIn && isLate(r.checkIn)).length;
+  const completed = todayRecs.filter(r => r.checkIn && r.checkOut).length;
+  const absent = total - present;
+
+  const stats = [
+    { num: total, label: 'إجمالي الموظفين' },
+    { num: present, label: 'سجلوا حضور' },
+    { num: late, label: 'متأخرون' },
+    { num: completed, label: 'أنهوا الدوام' },
+    { num: absent, label: 'لم يسجلوا بعد' },
+  ];
+
+  document.getElementById('statsGrid').innerHTML = stats.map(s =>
+    `<div class="stat"><div class="num">${s.num}</div><div class="label">${s.label}</div></div>`
+  ).join('');
+}
+
+function calcHours(checkIn, checkOut){
+  if(!checkIn || !checkOut) return '—';
+  const [h1,m1] = checkIn.split(':').map(Number);
+  const [h2,m2] = checkOut.split(':').map(Number);
+  let mins = (h2*60+m2) - (h1*60+m1);
+  if(mins < 0) mins += 24*60;
+  return `${Math.floor(mins/60)}س ${mins%60}د`;
+}
+
+function renderRecordsTable(){
+  const date = document.getElementById('filterDate').value;
+  const empFilter = document.getElementById('filterEmp').value;
+  let filtered = db.records.filter(r => (!date || r.date === date) && (!empFilter || r.name === empFilter));
+  filtered.sort((a,b) => (a.checkIn||'').localeCompare(b.checkIn||''));
+
+  const wrap = document.getElementById('recordsWrap');
+  if(filtered.length === 0){
+    wrap.innerHTML = '<div class="empty-msg">لا توجد سجلات لهذا الفلتر</div>';
+    return;
+  }
+
+  let rows = filtered.map(r => {
+    let badge;
+    if(r.checkIn && r.checkOut) badge = '<span class="badge ontime">مكتمل</span>';
+    else if(r.checkIn) badge = '<span class="badge active">حاضر الآن</span>';
+    else badge = '<span class="badge absent">غائب</span>';
+    let lateBadge = (r.checkIn && isLate(r.checkIn)) ? ' <span class="badge late">متأخر</span>' : '';
+    return `<tr>
+      <td>${r.name}</td><td>${arDate(r.date)}</td><td>${r.checkIn || '—'}</td>
+      <td>${r.checkOut || '—'}</td><td>${calcHours(r.checkIn, r.checkOut)}</td>
+      <td>${badge}${lateBadge}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<div style="overflow-x:auto;"><table class="records">
+    <tr><th>الموظف</th><th>التاريخ</th><th>الحضور</th><th>الانصراف</th><th>الساعات</th><th>الحالة</th></tr>
+    ${rows}
+  </table></div>`;
+}
+
+document.getElementById('filterDate').addEventListener('change', renderDashboard);
+document.getElementById('filterEmp').addEventListener('change', renderRecordsTable);
+document.getElementById('refreshBtn').addEventListener('click', renderDashboard);
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const date = document.getElementById('filterDate').value;
+  const empFilter = document.getElementById('filterEmp').value;
+  let filtered = db.records.filter(r => (!date || r.date === date) && (!empFilter || r.name === empFilter));
+
+  let csv = '\uFEFF' + 'الموظف,التاريخ,الحضور,الانصراف,عدد الساعات,الحالة\n';
+  filtered.forEach(r => {
+    const status = r.checkIn && r.checkOut ? 'مكتمل' : (r.checkIn ? 'حاضر الآن' : 'غائب');
+    const late = (r.checkIn && isLate(r.checkIn)) ? ' - متأخر' : '';
+    csv += `${r.name},${r.date},${r.checkIn || ''},${r.checkOut || ''},${calcHours(r.checkIn, r.checkOut)},${status}${late}\n`;
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `attendance_${date || 'all'}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// ---------- Settings ----------
+function renderSettings(){
+  document.getElementById('empCount').textContent = `عدد الموظفين الحاليين: ${db.employees.length}`;
+  const list = document.getElementById('empList');
+  list.innerHTML = db.employees.map((e,i) =>
+    `<div class="emp-row"><span>${e}</span><button class="del-btn" data-idx="${i}">حذف</button></div>`
+  ).join('');
+
+  document.querySelectorAll('.del-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt(btn.dataset.idx);
+      const name = db.employees[idx];
+      if(!confirm(`تأكيد حذف ${name}؟`)) return;
+      try {
+        db = await fetchDB();
+        db.employees.splice(idx, 1);
+        await saveDB(db);
+        renderSettings();
+        populateEmpSelect();
+      } catch(e) {
+        alert('تعذر الحذف، تحقق من الإنترنت');
+      }
+    });
+  });
+
+  document.getElementById('workStartTime').value = db.workStart;
+}
+
+document.getElementById('addEmpBtn').addEventListener('click', async () => {
+  const input = document.getElementById('newEmpName');
+  const name = input.value.trim();
+  if(!name) return;
+  const btn = document.getElementById('addEmpBtn');
+  btn.disabled = true; btn.textContent = 'جاري الإضافة...';
+  try {
+    db = await fetchDB();
+    if(db.employees.includes(name)){
+      alert('هذا الاسم موجود مسبقاً');
+    } else {
+      db.employees.push(name);
+      await saveDB(db);
+      input.value = '';
+      renderSettings();
+      populateEmpSelect();
+    }
+  } catch(e) {
+    alert('تعذر الإضافة، تحقق من الإنترنت');
+  }
+  btn.disabled = false; btn.textContent = 'إضافة موظف';
+});
+
+document.getElementById('newEmpName').addEventListener('keypress', e => {
+  if(e.key === 'Enter') document.getElementById('addEmpBtn').click();
+});
+
+document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+  const val = document.getElementById('workStartTime').value.trim();
+  if(!/^\d{2}:\d{2}$/.test(val)){
+    alert('صيغة الوقت غير صحيحة، استخدم مثل 08:00');
+    return;
+  }
+  try {
+    db = await fetchDB();
+    db.workStart = val;
+    await saveDB(db);
+    alert('تم الحفظ');
+  } catch(e) {
+    alert('تعذر الحفظ، تحقق من الإنترنت');
+  }
+});
+
+// ---------- Init ----------
+tickClock();
+loadAndRender();
+</script>
+</body>
+</html>
